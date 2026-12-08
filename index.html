@@ -8,24 +8,12 @@
 <style>
   :root { color-scheme: light dark; }
   body { font: 16px/1.5 system-ui, sans-serif; max-width: 34em; margin: 3em auto; padding: 0 1em; }
-  input, button { font: inherit; padding: .4em .6em; }
-  progress { width: 100%; margin-top: 1em; }
-  #status { min-height: 1.5em; }
-  .bad { color: #c62828; }
 </style>
 </head>
 <body>
 <h1>Santa Furia</h1>
-<p>The game, as one zip file (<span id="size"></span>). Enter the password to download it.</p>
-<form id="form">
-  <label for="password">Password</label>
-  <input id="password" type="password" autocomplete="off" autofocus required>
-  <button id="go">Download</button>
-</form>
-<progress id="bar" value="0" max="1" hidden></progress>
-<p id="status" role="status"></p>
-<p id="save" hidden><a id="link">Save the zip</a>, if the download did not start by itself.</p>
-<noscript><p class="bad">This page needs JavaScript: the download is decrypted in your browser.</p></noscript>
+<p>The game, as one zip file (47 MB).</p>
+<p><a href="Santa-Furia.zip" download>Download Santa-Furia.zip</a></p>
 
 <h2>To play</h2>
 <ol>
@@ -34,103 +22,5 @@
   <li><b>How to play.txt</b>, in the same folder, has the rest: other systems, and the native version.</li>
 </ol>
 <p><small>This copy was built on 2026-12-08.</small></p>
-
-<script>
-/* The zip is in the files beside this page, encrypted (AES-256-GCM, the key
-   from the password by PBKDF2). Nothing here knows the password: a wrong one
-   simply fails to decrypt. Written by tools/build-download-site.cjs. */
-const M = {"id":"1e1030681856","name":"Santa-Furia.zip","size":49589474,"salt":"hSn2cxgyzZAmuUtAOht8dQ==","iterations":1000000,"check":"O4RbVUKzgVIhlTAMukwK5YKZnQCv8thg5ymesLKFo6kjHm+ULbjB","parts":[{"file":"game-1e1030681856-00.bin","bytes":16777244},{"file":"game-1e1030681856-01.bin","bytes":16777244},{"file":"game-1e1030681856-02.bin","bytes":16035070}]};
-const $ = id => document.getElementById(id);
-const utf8 = new TextEncoder();
-const bytes = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
-const mb = n => (n / 1048576).toFixed(n < 10485760 ? 1 : 0) + ' MB';
-$('size').textContent = mb(M.size);
-
-function say(text, bad) {
-  $('status').textContent = text;
-  $('status').className = bad ? 'bad' : '';
-}
-
-async function keyFrom(password) {
-  const base = await crypto.subtle.importKey('raw', utf8.encode(password.normalize('NFC').trim()), 'PBKDF2', false, ['deriveKey']);
-  return crypto.subtle.deriveKey({ name: 'PBKDF2', salt: bytes(M.salt), iterations: M.iterations, hash: 'SHA-256' },
-    base, { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
-}
-
-/* sealed = 12 bytes of IV, then the ciphertext with its tag */
-function unseal(key, sealed, label) {
-  return crypto.subtle.decrypt({ name: 'AES-GCM', iv: sealed.subarray(0, 12), additionalData: utf8.encode(M.id + '|' + label) },
-    key, sealed.subarray(12));
-}
-
-async function fetchPart(part, progress) {
-  const reply = await fetch(part.file);
-  if (!reply.ok) throw new Error(part.file + ' could not be fetched (' + reply.status + ').');
-  const data = new Uint8Array(part.bytes);
-  const reader = reply.body.getReader();
-  let at = 0;
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    if (at + value.length > data.length) throw new Error(part.file + ' is not the size it should be.');
-    data.set(value, at);
-    at += value.length;
-    progress(value.length);
-  }
-  if (at !== data.length) throw new Error(part.file + ' arrived incomplete.');
-  return data;
-}
-
-let busy = false, saved = null;
-$('form').addEventListener('submit', async event => {
-  event.preventDefault();
-  if (busy) return;
-  if (!window.crypto || !crypto.subtle) {
-    say('This browser cannot decrypt the download here: the page has to be opened over https.', true);
-    return;
-  }
-  busy = true;
-  $('go').disabled = true;
-  $('save').hidden = true;
-  $('bar').hidden = true;
-  try {
-    say('Checking the password...');
-    const key = await keyFrom($('password').value);
-    try {
-      await unseal(key, bytes(M.check), 'check');
-    } catch (wrong) {
-      say('Wrong password.', true);
-      $('password').select();
-      return;
-    }
-    const total = M.parts.reduce((sum, part) => sum + part.bytes, 0);
-    let got = 0;
-    $('bar').max = total;
-    $('bar').value = 0;
-    $('bar').hidden = false;
-    const plain = [];
-    for (let i = 0; i < M.parts.length; i++) {
-      const sealed = await fetchPart(M.parts[i], n => {
-        got += n;
-        $('bar').value = got;
-        say('Downloading: ' + mb(got) + ' of ' + mb(total));
-      });
-      plain.push(await unseal(key, sealed, i + '|' + M.parts.length));
-    }
-    if (saved) URL.revokeObjectURL(saved);
-    saved = URL.createObjectURL(new Blob(plain, { type: 'application/zip' }));
-    $('link').href = saved;
-    $('link').download = M.name;
-    $('save').hidden = false;
-    $('link').click();
-    say('Done: ' + M.name + ' is in your downloads.');
-  } catch (error) {
-    say('The download failed. ' + (error && error.message || error) + ' Try again.', true);
-  } finally {
-    busy = false;
-    $('go').disabled = false;
-  }
-});
-</script>
 </body>
 </html>
