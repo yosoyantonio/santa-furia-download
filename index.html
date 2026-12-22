@@ -8,19 +8,141 @@
 <style>
   :root { color-scheme: light dark; }
   body { font: 16px/1.5 system-ui, sans-serif; max-width: 34em; margin: 3em auto; padding: 0 1em; }
+  input, button { font: inherit; padding: .4em .6em; }
+  progress { width: 100%; margin-top: 1em; }
+  #status { min-height: 1.5em; }
+  .bad { color: #c62828; }
 </style>
 </head>
 <body>
 <h1>Santa Furia</h1>
-<p>The game, as one zip file (47 MB).</p>
-<p><a href="Santa-Furia.zip" download>Download Santa-Furia.zip</a></p>
+<p>The game for Windows, as one zip file (<span id="size"></span>).<span id="ask" hidden> Enter the password to download it.</span></p>
+<form id="form">
+  <span id="lock" hidden>
+    <label for="password">Password</label>
+    <input id="password" type="password" autocomplete="off">
+  </span>
+  <button id="go">Download the game</button>
+</form>
+<progress id="bar" value="0" max="1" hidden></progress>
+<p id="status" role="status"></p>
+<p id="save" hidden><a id="link">Save the zip</a>, if the download did not start by itself.</p>
+<noscript><p class="bad">This page needs JavaScript: it puts the download together in your browser.</p></noscript>
 
 <h2>To play</h2>
 <ol>
-  <li>Unzip the file.</li>
-  <li>Open the <b>Santa Furia</b> folder and double-click <b>Play.cmd</b> (Windows). The game opens in your browser.</li>
-  <li><b>How to play.txt</b>, in the same folder, has the rest: other systems, and the native version.</li>
+  <li>Unzip the whole file (right-click it, Extract All).</li>
+  <li>Open the <b>Santa Furia</b> folder and double-click <b>Play.cmd</b>. There is nothing to install.</li>
+  <li>The first start takes a minute or two. The game opens in a window of its own.</li>
 </ol>
-<p><small>This copy was built on 2026-12-08.</small></p>
+<p>It needs Windows 10 or 11 and a graphics card with DirectX 12 or Vulkan. <b>How to play.txt</b>, in the same folder, has the rest, other computers included.</p>
+<p><small>This copy was built on 2026-12-22.</small></p>
+
+<script>
+/* The zip is in the files beside this page, cut into parts. In a locked build
+   (M.salt) they are encrypted, AES-256-GCM, the key from the password by
+   PBKDF2; nothing here knows the password, a wrong one simply fails to
+   decrypt. Written by tools/build-download-site.cjs. */
+const M = {"id":"495df9013ad7","name":"Santa-Furia.zip","size":109584292,"parts":[{"file":"game-495df9013ad7-00.bin","bytes":16777216,"sha256":"34817e00cb3956d4c04f0a7c5cde8fb8487a6dc7e512e46cba402850c1ac88b0"},{"file":"game-495df9013ad7-01.bin","bytes":16777216,"sha256":"111da85262ac9c68e041317b8c6943880057df1abcda7fc6c41aafa9f8bf47b1"},{"file":"game-495df9013ad7-02.bin","bytes":16777216,"sha256":"f9248ec0d70bd1930b81412c8e1a60a311b5d72bf5c0132e162c97933c0044a0"},{"file":"game-495df9013ad7-03.bin","bytes":16777216,"sha256":"2ae2212bdadc354389d441baa38e79285053e0bccc2c8a043e33bbe180817b15"},{"file":"game-495df9013ad7-04.bin","bytes":16777216,"sha256":"5a2f24a63743b2156d8e6c4d58de96d1a5763ba752eb827bf96ac1701cf6f95f"},{"file":"game-495df9013ad7-05.bin","bytes":16777216,"sha256":"1bcb0269afc9aaed69eae3edbbfacddcc2d0959137d4ebb167f2c1ba59a39bea"},{"file":"game-495df9013ad7-06.bin","bytes":8920996,"sha256":"0586d2f3fc09ba38f73a8db676968bbd1b0d626fd1f9763b660eb61587b6f287"}]};
+const $ = id => document.getElementById(id);
+const utf8 = new TextEncoder();
+const bytes = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+const mb = n => (n / 1048576).toFixed(n < 10485760 ? 1 : 0) + ' MB';
+const locked = !!M.salt;
+$('size').textContent = mb(M.size);
+$('ask').hidden = $('lock').hidden = !locked;
+$('password').required = locked;
+
+function say(text, bad) {
+  $('status').textContent = text;
+  $('status').className = bad ? 'bad' : '';
+}
+
+async function keyFrom(password) {
+  const base = await crypto.subtle.importKey('raw', utf8.encode(password.normalize('NFC').trim()), 'PBKDF2', false, ['deriveKey']);
+  return crypto.subtle.deriveKey({ name: 'PBKDF2', salt: bytes(M.salt), iterations: M.iterations, hash: 'SHA-256' },
+    base, { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
+}
+
+/* sealed = 12 bytes of IV, then the ciphertext with its tag */
+function unseal(key, sealed, label) {
+  return crypto.subtle.decrypt({ name: 'AES-GCM', iv: sealed.subarray(0, 12), additionalData: utf8.encode(M.id + '|' + label) },
+    key, sealed.subarray(12));
+}
+
+async function fetchPart(part, progress) {
+  const reply = await fetch(part.file);
+  if (!reply.ok) throw new Error(part.file + ' could not be fetched (' + reply.status + ').');
+  const data = new Uint8Array(part.bytes);
+  const reader = reply.body.getReader();
+  let at = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    if (at + value.length > data.length) throw new Error(part.file + ' is not the size it should be.');
+    data.set(value, at);
+    at += value.length;
+    progress(value.length);
+  }
+  if (at !== data.length) throw new Error(part.file + ' arrived incomplete.');
+  const sum = new Uint8Array(await crypto.subtle.digest('SHA-256', data));
+  if ([...sum].map(b => b.toString(16).padStart(2, '0')).join('') !== part.sha256) throw new Error(part.file + ' arrived damaged.');
+  return data;
+}
+
+let busy = false, saved = null;
+$('form').addEventListener('submit', async event => {
+  event.preventDefault();
+  if (busy) return;
+  if (!window.crypto || !crypto.subtle) {
+    say('This browser cannot put the download together here: the page has to be opened over https.', true);
+    return;
+  }
+  busy = true;
+  $('go').disabled = true;
+  $('save').hidden = true;
+  $('bar').hidden = true;
+  try {
+    let key = null;
+    if (locked) {
+      say('Checking the password...');
+      key = await keyFrom($('password').value);
+      try {
+        await unseal(key, bytes(M.check), 'check');
+      } catch (wrong) {
+        say('Wrong password.', true);
+        $('password').select();
+        return;
+      }
+    }
+    const total = M.parts.reduce((sum, part) => sum + part.bytes, 0);
+    let got = 0;
+    $('bar').max = total;
+    $('bar').value = 0;
+    $('bar').hidden = false;
+    const plain = [];
+    for (let i = 0; i < M.parts.length; i++) {
+      const data = await fetchPart(M.parts[i], n => {
+        got += n;
+        $('bar').value = got;
+        say('Downloading: ' + mb(got) + ' of ' + mb(total));
+      });
+      plain.push(key ? await unseal(key, data, i + '|' + M.parts.length) : data);
+    }
+    if (saved) URL.revokeObjectURL(saved);
+    saved = URL.createObjectURL(new Blob(plain, { type: 'application/zip' }));
+    $('link').href = saved;
+    $('link').download = M.name;
+    $('save').hidden = false;
+    $('link').click();
+    say('Done: ' + M.name + ' is in your downloads.');
+  } catch (error) {
+    say('The download failed. ' + (error && error.message || error) + ' Try again.', true);
+  } finally {
+    busy = false;
+    $('go').disabled = false;
+  }
+});
+</script>
 </body>
 </html>
