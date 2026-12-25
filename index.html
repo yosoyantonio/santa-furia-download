@@ -36,14 +36,14 @@
   <li>The first start takes a minute or two. The game opens in a window of its own.</li>
 </ol>
 <p>It needs Windows 10 or 11 and a graphics card with DirectX 12 or Vulkan. <b>How to play.txt</b>, in the same folder, has the rest, other computers included.</p>
-<p><small>This copy was built on 2026-12-22.</small></p>
+<p><small>This copy was built on 2026-12-25.</small></p>
 
 <script>
 /* The zip is in the files beside this page, cut into parts. In a locked build
    (M.salt) they are encrypted, AES-256-GCM, the key from the password by
    PBKDF2; nothing here knows the password, a wrong one simply fails to
    decrypt. Written by tools/build-download-site.cjs. */
-const M = {"id":"495df9013ad7","name":"Santa-Furia.zip","size":109584292,"parts":[{"file":"game-495df9013ad7-00.bin","bytes":16777216,"sha256":"34817e00cb3956d4c04f0a7c5cde8fb8487a6dc7e512e46cba402850c1ac88b0"},{"file":"game-495df9013ad7-01.bin","bytes":16777216,"sha256":"111da85262ac9c68e041317b8c6943880057df1abcda7fc6c41aafa9f8bf47b1"},{"file":"game-495df9013ad7-02.bin","bytes":16777216,"sha256":"f9248ec0d70bd1930b81412c8e1a60a311b5d72bf5c0132e162c97933c0044a0"},{"file":"game-495df9013ad7-03.bin","bytes":16777216,"sha256":"2ae2212bdadc354389d441baa38e79285053e0bccc2c8a043e33bbe180817b15"},{"file":"game-495df9013ad7-04.bin","bytes":16777216,"sha256":"5a2f24a63743b2156d8e6c4d58de96d1a5763ba752eb827bf96ac1701cf6f95f"},{"file":"game-495df9013ad7-05.bin","bytes":16777216,"sha256":"1bcb0269afc9aaed69eae3edbbfacddcc2d0959137d4ebb167f2c1ba59a39bea"},{"file":"game-495df9013ad7-06.bin","bytes":8920996,"sha256":"0586d2f3fc09ba38f73a8db676968bbd1b0d626fd1f9763b660eb61587b6f287"}]};
+const M = {"id":"78fdc10167db","name":"Santa-Furia.zip","size":158048536,"parts":[{"file":"game-78fdc10167db-00.bin","bytes":16777216,"sha256":"285a573e7c287611a8bc0ebb5102df9faeb3c5ca731c5485c9c4d117f7beb49f"},{"file":"game-78fdc10167db-01.bin","bytes":16777216,"sha256":"712e5475d07bc5c664d4ae65215094253e7fef87c585fc518afc9e9e5d4ac3c4"},{"file":"game-78fdc10167db-02.bin","bytes":16777216,"sha256":"582d77b588fcc60b1f8cd60c63519dd7309b2fd3bf9b720cfb5b8cac2d7c4263"},{"file":"game-78fdc10167db-03.bin","bytes":16777216,"sha256":"ca6d18c1c1b031e06ba5a5e2e2fe9bc6999c6b149d06d20fa16bf079c45de01a"},{"file":"game-78fdc10167db-04.bin","bytes":16777216,"sha256":"5ea296a3d13a262c6b5359e4b658583e08d4f34a4bbc32ff5cdaceea0c3d77f8"},{"file":"game-78fdc10167db-05.bin","bytes":16777216,"sha256":"02b4a554c82f893e2d37f0af7e367ad405c9e170b62f226edf28e9125bec1fb1"},{"file":"game-78fdc10167db-06.bin","bytes":16777216,"sha256":"1130a69c20a046ad9d5133a775490e512a97b203a9839ecfd1895879d7ea1e69"},{"file":"game-78fdc10167db-07.bin","bytes":16777216,"sha256":"93ccdcabd9064d62dbad03c9558f0991d8bc305c06baac9ddebb32061597e690"},{"file":"game-78fdc10167db-08.bin","bytes":16777216,"sha256":"6bfa287e35a4e6b75432e25822b8c579240963346d4ac1e85f2f6f1c246da32a"},{"file":"game-78fdc10167db-09.bin","bytes":7053592,"sha256":"98ab7e731e738ac5ed77d08f5abfe5d1ae73b77aa00aaae5091c7f50abf4114e"}]};
 const $ = id => document.getElementById(id);
 const utf8 = new TextEncoder();
 const bytes = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
